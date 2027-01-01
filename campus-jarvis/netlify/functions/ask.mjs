@@ -18,7 +18,7 @@ Only when the user clearly asks to book a court or order food, put one command p
       }
     })
   });
-  if (!r.ok) return new Response("AI error " + r.status, { status: 502 });
+ if (!r.ok) return new Response("AI error " + r.status + " " + (await r.text()), { status: 502 });
   const data = await r.json();
   return new Response(data.candidates[0].content.parts[0].text, { headers: { "content-type": "application/json" } });
 };
