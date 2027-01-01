@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Campus Jarvis</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--card:#fff;--ink:#102a43;--soft:#52667a;--line:#cfdbe7;--acc:#0b6bcb;--on:#fff;--hot:#f2a900}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1b2a;--card:#132739;--ink:#e8f1fa;--soft:#9fb4c9;--line:#27425a;--acc:#53b1ff;--on:#06121e}}
+*{box-sizing:border-box;margin:0}
+body{font-family:Sora,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6;padding:20px 16px 60px}
+main{max-width:720px;margin:auto}
+header{text-align:center;padding:16px 0 24px}
+#orb{width:132px;height:132px;border-radius:50%;border:10px double var(--on);outline:3px solid var(--acc);outline-offset:6px;background:var(--acc);color:var(--on);font:700 1rem Sora,sans-serif;cursor:pointer;margin:20px 0}
+#orb.on{background:var(--hot);color:#102a43}
+@media(prefers-reduced-motion:no-preference){#orb.on{animation:p 1s infinite alternate}@keyframes p{to{outline-offset:16px}}}
+#reply{min-height:3.2em;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+a.b{display:inline-block;margin-top:10px;text-decoration:none}
+input,select,button.b,a.b{font:inherit;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.row input{flex:1;min-width:0}
+button.b,a.b{background:var(--acc);color:var(--on);border:0;cursor:pointer;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;scroll-margin:12px}
+section.hit{border:2px solid var(--hot)}
+h2{font-size:1.15rem;margin-bottom:8px}
+li{list-style:none;display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+ul{padding:0}
+.s{color:var(--soft);font-size:.85rem}
+#quiz p{margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Campus Jarvis</h1>
+<p class="s">Your classes, food, buses and courts, by voice</p>
+<button id="orb">Start Jarvis</button>
+<p id="reply" aria-live="polite">Hello! How can I help you?</p>
+<form id="f" class="row"><input id="cmd" placeholder="Or type: book badminton at 5 pm" aria-label="Type a command"><button class="b">Ask</button></form>
+<p class="s">Tap once, then say: “Jarvis, next class”, “canteen menu”, “bus time”, “book basketball at 4 pm”</p>
+</header>
+
+<section id="classes"><h2>Today’s classes</h2><ul id="cl"></ul></section>
+<section id="canteen"><h2>Canteen menu</h2><ul id="ca"></ul><ul id="or"></ul><div id="wc"></div></section>
+<section id="transport"><h2>Bus timings</h2><ul id="bu"></ul></section>
+
+<section id="sports"><h2>Book a court</h2>
+<div class="row"><select id="game" aria-label="Game"><option>Badminton</option><option>Basketball</option><option>Table tennis</option></select>
+<select id="slot" aria-label="Time"></select><button class="b" id="bk">Book court</button></div>
+<ul id="my"></ul><div id="ws"></div></section>
+
+<section id="vision"><h2>Quiz from your notes</h2>
+<p class="s">Take a clear photo of printed English notes.</p>
+<input type="file" id="pic" accept="image/*" aria-label="Photo of notes">
+<div id="quiz"></div></section>
+<p class="s" style="margin-top:16px">Demo project with sample data.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+// Edit your real data here (hour is 24-hour time)
+const classes=[["AICT",9],["Programming",11],["Calculus",13],["English",15]];
+const menu=[["Chicken biryani","Rs 250"],["Zinger burger","Rs 300"],["Samosa","Rs 50"],["Puff","Rs 60"],["Cold drink","Rs 80"],["Chai","Rs 60"]];
+// [route, first bus hour, minutes between buses]
+const buses=[["Route 1 to City Center",8,20],["Route 2 to Railway Station",8,30],["Route 3 to North Town",8,45]];
+const LAST_BUS=21*60;
+// WhatsApp numbers with country code, digits only, e.g. 923001234567
+const court={name:"Salam bhai",phone:"923141314523"};
+const canteen={name:"Canteen",phone:"9231441314523"};
+const $=i=>document.getElementById(i);
+const t=h=>((h+11)%12+1)+":00 "+(h<12?"am":"pm");
+function list(el,rows){el.innerHTML="";rows.forEach(r=>{const li=document.createElement("li");r.forEach(x=>{const s=document.createElement("span");s.textContent=x;li.append(s)});el.append(li)})}
+list($("cl"),classes.map(c=>[c[0],t(c[1])]));list($("ca"),menu);list($("bu"),buses.map(b=>[b[0],"every "+b[2]+" min, from "+t(b[1])]));
+for(let h=9;h<=22;h++)$("slot").add(new Option(t(h),h));
+
+let bookings=[];try{bookings=JSON.parse(localStorage.getItem("cj"))||[]}catch(e){}
+function show(){list($("my"),bookings.map(b=>[b.g,t(b.h)+" booked"]))}show();
+function book(g,h){
+ if(bookings.some(b=>b.g===g&&b.h===h))return g+" at "+t(h)+" is already booked.";
+ bookings.push({g,h});try{localStorage.setItem("cj",JSON.stringify(bookings))}catch(e){}
+ show();wa("ws",court,"Salam, please book the "+g+" court today at "+t(h)+".");
+ return "Okay, "+g+" booked at "+t(h)+" today. Tap send to message "+court.name+".";
+}
+$("bk").onclick=()=>say(book($("game").value,+$("slot").value));
+
+function wa(id,who,text){
+ const a=document.createElement("a");a.className="b";a.target="_blank";a.textContent="Send to "+who.name+" on WhatsApp";
+ a.href="https://wa.me/"+who.phone+"?text="+encodeURIComponent(text);$(id).innerHTML="";$(id).append(a);
+}
+const nums={a:1,an:1,one:1,two:2,to:2,too:2,three:3,four:4,for:4,five:5,six:6};
+function order(q){
+ const items=[];
+ menu.forEach(([name,price])=>{
+  const word=name==="Chicken biryani"?"biryani":name==="Zinger burger"?"burger":name==="Chai"?"(?:chai|tea)":name.toLowerCase().replace(" "," ?");
+  const m=q.match(new RegExp("(?:\\b(\\d+|"+Object.keys(nums).join("|")+") )?(?:chicken |zinger )?\\b"+word+"(?:e?s)?\\b"));
+  if(m)items.push({name,n:m[1]?nums[m[1]]||+m[1]:1,rs:+price.replace(/\D/g,"")});
+ });
+ return items;
+}
+function say(m){
+ if(quiet)return quiet.push(m);
+ $("reply").textContent=m;
+ if(!window.speechSynthesis)return;
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(m);u.lang="en-US";
+ talking=true;if(rec)rec.abort();
+ let done=false;
+ const back=()=>{if(done||say.last!==u)return;done=true;talking=false;if(until)until=Date.now()+8000;listen()};
+ say.last=u;u.onend=u.onerror=back;setTimeout(back,2000+m.length*90);
+ speechSynthesis.speak(u);
+}
+function go(id){document.querySelectorAll("section").forEach(s=>s.classList.toggle("hit",s.id===id));$(id).scrollIntoView({behavior:"smooth"})}
+let history=[],quiet=null;
+async function ask(q){
+ if(!q.trim())return;
+ say.last=null;$("reply").textContent="Thinking…";
+ history.push({role:"user",text:q});
+ try{
+  const campus=JSON.stringify({classes,menu,buses,lastBusHour:LAST_BUS/60,courts:"Badminton, Basketball, Table tennis, 9 am to 10 pm",bookings,now:new Date().toString()});
+  const r=await fetch("/api/ask",{method:"POST",body:JSON.stringify({history:history.slice(-7),campus})});
+  if(!r.ok)throw 0;
+  const a=await r.json();
+  let text=a.reply;
+  if(a.commands.length){quiet=[];a.commands.forEach(run);text=quiet.join(" ");quiet=null}
+  history.push({role:"model",text});say(text);
+ }catch(e){quiet=null;history.pop();run(q)}
+}
+function run(q){
+ q=q.toLowerCase();const d=new Date(),now=d.getHours(),mins=now*60+d.getMinutes();
+ const g=/badminton/.test(q)?"Badminton":/basket/.test(q)?"Basketball":/tennis/.test(q)?"Table tennis":null;
+ if(g){go("sports");const m=q.match(/\b(\d{1,2})(?::00)?\s*(a\.?m|p\.?m)?/);
+  if(!m)return say("What time? For example, book "+g+" at 5 pm.");
+  let h=+m[1];if(m[2]){h=h%12+(m[2][0]==="p"?12:0)}else if(h<9)h+=12;
+  if(h<9||h>22||/:[1-5]\d|\b[1-9]:?30/.test(q))return say("Courts open in full hour slots from 9 am to 10 pm.");
+  if(h<=now)return say("That time has already passed today.");
+  return say(book(g,h))}
+ const items=order(q);
+ if(items.length&&/order|want|need|give|send|get|chahiye/.test(q)){go("canteen");
+  const text=items.map(i=>i.n+" "+i.name+(i.n>1?"s":"")).join(" and "),total=items.reduce((x,i)=>x+i.n*i.rs,0);
+  list($("or"),items.map(i=>["Order: "+i.n+" x "+i.name,"Rs "+i.n*i.rs]));
+  wa("wc",canteen,"Order: "+text+". Total Rs "+total);
+  return say("Okay, "+text+" added. Total "+total+" rupees. Tap send to place the order.")}
+ if(/class|lecture/.test(q)){go("classes");const c=classes.find(c=>c[1]>now);return say(c?"Your next class is "+c[0]+" at "+t(c[1]):"No more classes today.")}
+ if(/canteen|menu|food|eat/.test(q)){go("canteen");return say("Today we have "+menu.map(m=>m[0]).join(", "))}
+ if(/bus|transport/.test(q)){go("transport");
+  const next=buses.map(([r,h,gap])=>{const first=h*60,time=mins<=first?first:first+Math.ceil((mins-first)/gap)*gap;return{r,time}})
+   .filter(x=>x.time<=LAST_BUS).sort((x,y)=>x.time-y.time)[0];
+  if(!next)return say("No more buses today.");
+  const wait=next.time-mins,at=(next.time/60|0)%12||12,mm=String(next.time%60).padStart(2,"0");
+  return say(next.r+(wait===0?" is leaving right now.":" leaves next, at "+at+":"+mm+(next.time>=720?" pm.":" am.")))}
+ if(/quiz|note|scan/.test(q)){go("vision");return say("Choose a photo of your notes.")}
+ if(/hello|hi\b|hey/.test(q))return say("Hello! Ask me about classes, food, buses or courts.");
+ say("Sorry, try asking about classes, canteen, bus or booking.");
+}
+$("f").onsubmit=e=>{e.preventDefault();if($("cmd").value.trim())ask($("cmd").value);$("cmd").value=""};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let on=false,rec=null,until=0,talking=false;
+function label(){$("orb").textContent=on?"Say Jarvis":"Start Jarvis";$("orb").classList.toggle("on",on)}
+label();
+function listen(){
+ if(!on||talking||rec)return;
+ const r=rec=new SR();r.lang="en-US";r.continuous=true;
+ r.onresult=e=>{
+  if(talking)return;
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   if(!e.results[i].isFinal)continue;
+   const text=e.results[i][0].transcript.trim(),m=text.match(/\b(jarvis|jarvish|jervis|service)\b/i);
+   let q=null;
+   if(m)q=text.slice(m.index+m[0].length).replace(/^[\s,.!?]+/,"");
+   else if(Date.now()<until)q=text;
+   if(q===null)continue;
+   if(q){until=0;ask(q)}else{until=Date.now()+8000;say("Yes?")}
+  }
+ };
+ r.onerror=e=>{if(["not-allowed","service-not-allowed","audio-capture"].includes(e.error)){on=false;label();say("Please allow the microphone, then tap Start Jarvis.")}};
+ r.onend=()=>{if(rec===r)rec=null;setTimeout(listen,300)};
+ try{r.start()}catch(e){rec=null}
+}
+$("orb").onclick=()=>{
+ if(!SR)return say("Voice is not supported here. Use Chrome, or type your command.");
+ on=!on;label();
+ if(on)listen();else if(rec)rec.abort();
+};
+$("pic").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;const box=$("quiz");box.textContent="Reading your notes…";
+ try{
+  const {data}=await Tesseract.recognize(file,"eng");
+  const lines=data.text.replace(/\n+/g," ").split(/[.!?]/).map(s=>s.trim()).filter(s=>s.split(" ").length>5).slice(0,5);
+  box.textContent=lines.length?"":"Not enough clear text. Try a sharper photo.";
+  lines.forEach((s,i)=>{
+   const word=(s.match(/[A-Za-z]{5,}/g)||[]).sort((a,b)=>b.length-a.length)[0];if(!word)return;
+   const p=document.createElement("p"),b=document.createElement("button");
+   p.textContent=(i+1)+". "+s.replace(word,"_____")+" ";b.className="b";b.textContent="Show answer";
+   b.onclick=()=>b.textContent=word;p.append(b);box.append(p)});
+ }catch(err){box.textContent="Could not read the photo. Check your internet and try again."}
+};
+</script>
+</body>
+</html>
